@@ -1,7 +1,11 @@
 
+
 import os
 import json
 import logging
+from threading import Thread
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -9,17 +13,37 @@ from telegram.ext import (
     ContextTypes
 )
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO
+)
 
 TOKEN = os.getenv("BOT_TOKEN")
 DATA_FILE = "history.json"
+PORT = int(os.environ.get("PORT", 10000))
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"SOLTAN AVIATOR BOT IS RUNNING")
+
+    def log_message(self, format, *args):
+        pass
+
+
+def start_server():
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+    logging.info("Web server running on port %s", PORT)
+    server.serve_forever()
 
 
 def load_data():
     try:
         with open(DATA_FILE, "r") as f:
             return json.load(f)
-    except:
+    except (FileNotFoundError, json.JSONDecodeError):
         return []
 
 
@@ -30,11 +54,11 @@ def save_data(data):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "🚀 مرحبا بك في Aviator Bot\n\n"
-        " /predict - تحليل الجولة القادمة\n"
-        " /add 2.50 - إضافة نتيجة\n"
-        " /stats - الإحصائيات\n"
-        " /help - المساعدة"
+        "🚀 مرحبا بك في SOLTAN AVIATOR BOT\n\n"
+        "/predict - تحليل النتائج\n"
+        "/add 2.50 - إضافة نتيجة\n"
+        "/stats - الإحصائيات\n"
+        "/help - المساعدة"
     )
 
 
@@ -51,10 +75,8 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             f"✅ تم تسجيل النتيجة: {value:.2f}x"
         )
-    except:
-        await update.message.reply_text(
-            "استعمل هكذا:\n/add 2.50"
-        )
+    except (ValueError, IndexError):
+        await update.message.reply_text("استعمل هكذا:\n/add 2.50")
 
 
 async def predict(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -113,6 +135,8 @@ def main():
     if not TOKEN:
         raise RuntimeError("BOT_TOKEN is missing")
 
+    Thread(target=start_server, daemon=True).start()
+
     app = Application.builder().token(TOKEN).build()
 
     app.add_handler(CommandHandler("start", start))
@@ -121,13 +145,9 @@ def main():
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CommandHandler("help", help_command))
 
-    
-    app.run_webhook(
-        listen="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000)),
-        url_path=TOKEN,
-        webhook_url=f"{os.environ['RENDER_EXTERNAL_URL']}/{TOKEN}",
-    )
+    logging.info("SOLTAN AVIATOR BOT starting...")
+    app.run_polling()
+
 
 if __name__ == "__main__":
     main()
