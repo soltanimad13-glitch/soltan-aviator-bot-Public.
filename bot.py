@@ -18,7 +18,7 @@ logging.basicConfig(
     level=logging.INFO
 )
 
-TOKEN = os.getenv("BOT_TOKEN")
+TOKEN TOKEN = os.getenv("BOT_TOKEN", "").strip()
 DATA_FILE = "history.json"
 PORT = int(os.environ.get("PORT", 10000))
 
